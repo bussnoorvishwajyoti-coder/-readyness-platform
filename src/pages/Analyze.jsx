@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card'
-import { generateAnalysis } from '../lib/skillExtraction'
+import { generateAnalysis, extractSkills } from '../lib/skillExtraction'
 import { saveAnalysis } from '../lib/storage'
+import { generateCompanyIntel } from '../lib/companyIntel'
 import { Upload, Zap } from 'lucide-react'
 
 const SAMPLE_JD = `We are hiring for a Senior Full Stack Engineer position!
@@ -40,21 +41,48 @@ export default function Analyze() {
   const [jdText, setJdText] = useState('')
   const [analyzing, setAnalyzing] = useState(false)
   const [error, setError] = useState('')
+  const [warning, setWarning] = useState('')
+
+  const handleJDChange = (e) => {
+    const text = e.target.value
+    setJdText(text)
+    setError('') // Clear error when user types
+    
+    // Show warning if JD is too short
+    if (text.trim().length > 0 && text.trim().length < 200) {
+      setWarning('This JD is too short to analyze deeply. Paste full JD for better output.')
+    } else {
+      setWarning('')
+    }
+  }
 
   const handleAnalyze = () => {
+    // Strict validation
     if (!jdText.trim()) {
-      setError('Please paste a job description')
+      setError('Job Description is required. Please paste a complete job description.')
+      return
+    }
+    
+    if (jdText.trim().length < 50) {
+      setError('Job Description must be at least 50 characters. Paste a more complete JD.')
       return
     }
 
     setError('')
+    setWarning('')
     setAnalyzing(true)
 
     // Simulate analysis with timeout
     setTimeout(() => {
       try {
         const analysis = generateAnalysis(jdText, company, role)
-        const saved = saveAnalysis(analysis, company, role, jdText)
+        const skills = extractSkills(jdText)
+        
+        // Generate company intel with full skills object
+        const companyIntel = generateCompanyIntel(company, jdText, skills)
+        
+        // Save with company intel
+        const saved = saveAnalysis(analysis, company, role, jdText, companyIntel)
 
         if (saved) {
           // Navigate to results with the saved entry ID
@@ -76,6 +104,7 @@ export default function Analyze() {
     setRole('Senior Full Stack Engineer')
     setJdText(SAMPLE_JD)
     setError('')
+    setWarning('')
   }
 
   return (
@@ -127,22 +156,35 @@ export default function Analyze() {
                 </label>
                 <textarea
                   value={jdText}
-                  onChange={(e) => {
-                    setJdText(e.target.value)
-                    setError('')
-                  }}
+                  onChange={handleJDChange}
                   placeholder="Paste the complete job description here. Include skills, requirements, and responsibilities."
                   rows={12}
                   className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-primary font-mono text-sm"
                 />
                 <p className="text-xs text-slate-500 mt-2">
                   {jdText.length} characters
+                  {jdText.trim().length >= 50 && jdText.trim().length < 200 && (
+                    <span className="text-amber-600 font-medium ml-4">
+                      (Minimum recommended: 200 characters)
+                    </span>
+                  )}
                 </p>
               </div>
 
+              {warning && (
+                <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm flex items-start gap-3">
+                  <span className="text-lg flex-shrink-0">⚠️</span>
+                  <div>
+                    <p className="font-medium">{warning}</p>
+                    <p className="text-xs mt-1 opacity-80">Analysis with more detailed JDs will be more accurate and comprehensive.</p>
+                  </div>
+                </div>
+              )}
+
               {error && (
-                <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
-                  {error}
+                <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm flex items-start gap-3">
+                  <span className="text-lg flex-shrink-0">❌</span>
+                  <p className="font-medium">{error}</p>
                 </div>
               )}
 

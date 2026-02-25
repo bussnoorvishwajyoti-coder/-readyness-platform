@@ -2,17 +2,35 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card'
 import { getHistory, deleteAnalysisById } from '../lib/storage'
-import { Trash2, ArrowRight, Plus } from 'lucide-react'
+import { Trash2, ArrowRight, Plus, AlertCircle } from 'lucide-react'
 
 export default function History() {
   const navigate = useNavigate()
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
+  const [corruptedEntries, setCorruptedEntries] = useState(false)
 
   useEffect(() => {
-    const data = getHistory()
-    setHistory(data)
-    setLoading(false)
+    try {
+      // Store raw count from localStorage to detect skipped entries
+      const rawData = localStorage.getItem('placementAnalysisHistory')
+      const rawCount = rawData ? JSON.parse(rawData).length : 0
+      
+      const data = getHistory()
+      
+      // Check if entries were skipped
+      if (rawCount > data.length) {
+        setCorruptedEntries(true)
+      }
+      
+      setHistory(data)
+    } catch (error) {
+      console.error('Error loading history:', error)
+      setCorruptedEntries(true)
+      setHistory([])
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   const handleDelete = (id) => {
@@ -46,6 +64,19 @@ export default function History() {
           New Analysis
         </button>
       </div>
+
+      {/* Corrupted Entries Alert */}
+      {!loading && corruptedEntries && history.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardContent className="pt-4 pb-4 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-medium text-amber-900">One or more saved entries couldn't be loaded</p>
+              <p className="text-sm text-amber-800 mt-1">Some corrupted analyses were skipped. You can create a new analysis to continue.</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Empty State */}
       {!loading && history.length === 0 && (
@@ -98,7 +129,7 @@ export default function History() {
                     </div>
                     <div className="text-right">
                       <div className="text-2xl font-bold text-primary">
-                        {entry.readinessScore}
+                        {entry.baseScore || 'N/A'}
                       </div>
                       <p className="text-xs text-slate-500">/ 100</p>
                     </div>

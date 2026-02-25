@@ -2,6 +2,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card'
 import { getAnalysisById, updateAnalysis } from '../lib/storage'
+import CompanyIntel from '../components/CompanyIntel'
+import RoundMapping from '../components/RoundMapping'
 import { ChevronRight, AlertCircle, Copy, Download, CheckCircle2, AlertCircle as AlertIcon } from 'lucide-react'
 
 export default function Results() {
@@ -29,20 +31,17 @@ export default function Results() {
   }, [id])
 
   const calculateLiveScore = (analysisData, confidenceMap) => {
-    let score = analysisData.readinessScore || 0
+    // Start with base score (immutable initial score)
+    let score = analysisData.baseScore || 0
     
-    // Get all skills from the analysis
-    const allSkills = Object.values(analysisData.extractedSkills || {}).flat()
-    
-    // Adjust score based on confidence
-    allSkills.forEach(skill => {
-      const confidence = confidenceMap[skill]
+    // Adjust score based on confidence marking
+    for (const [skill, confidence] of Object.entries(confidenceMap)) {
       if (confidence === 'know') {
         score += 2
       } else if (confidence === 'practice') {
         score -= 2
       }
-    })
+    }
     
     // Bound to 0-100
     score = Math.max(0, Math.min(100, score))
@@ -80,7 +79,7 @@ export default function Results() {
   }
 
   const download7DayPlan = () => {
-    const planText = analysis.plan
+    const planText = analysis.plan7Days
       .map(day => `${day.day}\n${day.topics.map(t => `  • ${t}`).join('\n')}`)
       .join('\n\n')
     const dataUri = `data:text/plain;charset=utf-8,${encodeURIComponent(planText)}`
@@ -126,7 +125,7 @@ ${Object.entries(analysis.extractedSkills)
   .join('\n')}
 
 === 7-DAY PREPARATION PLAN ===
-${analysis.plan
+${analysis.plan7Days
   .map(day => `${day.day}\n${day.topics.map(t => `  • ${t}`).join('\n')}`)
   .join('\n\n')}
 
@@ -212,6 +211,20 @@ ${analysis.questions.map((q, idx) => `${idx + 1}. ${q}`).join('\n\n')}
         </button>
       </div>
 
+      {/* Company Intel Block */}
+      {analysis.companyIntel && (
+        <CompanyIntel intel={analysis.companyIntel} />
+      )}
+
+      {/* Round Mapping Block */}
+      {analysis.companyIntel && analysis.companyIntel.roundMapping && (
+        <Card className="border-l-4 border-l-primary">
+          <CardContent className="pt-6">
+            <RoundMapping roundMapping={analysis.companyIntel.roundMapping} />
+          </CardContent>
+        </Card>
+      )}
+
       {/* Live Readiness Score */}
       <Card>
         <CardHeader>
@@ -238,9 +251,9 @@ ${analysis.questions.map((q, idx) => `${idx + 1}. ${q}`).join('\n\n')}
                   ? 'Getting there! Focus on key areas.'
                   : 'Start with fundamentals and core concepts.'}
               </p>
-              {liveScore !== analysis.readinessScore && (
+              {liveScore !== analysis.baseScore && (
                 <p className="text-xs text-slate-500 mt-2">
-                  Base: {analysis.readinessScore} • Adjusted by skill confidence
+                  Base: {analysis.baseScore} → Final: {liveScore} (adjusted by skill confidence marking)
                 </p>
               )}
             </div>
@@ -327,7 +340,7 @@ ${analysis.questions.map((q, idx) => `${idx + 1}. ${q}`).join('\n\n')}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <button
               onClick={() => {
-                const planText = analysis.plan
+                const planText = analysis.plan7Days
                   .map(day => `${day.day}\n${day.topics.map(t => `  • ${t}`).join('\n')}`)
                   .join('\n\n')
                 copyToClipboard(planText, 'plan')
@@ -427,7 +440,7 @@ ${analysis.questions.map((q, idx) => `${idx + 1}. ${q}`).join('\n\n')}
       {/* 7-Day Plan */}
       <div className="space-y-4">
         <h2 className="text-2xl font-bold text-slate-900">7-Day Preparation Plan</h2>
-        {analysis.plan.map((dayPlan, idx) => (
+        {analysis.plan7Days.map((dayPlan, idx) => (
           <Card key={idx}>
             <CardHeader>
               <CardTitle className="text-lg">{dayPlan.day}</CardTitle>

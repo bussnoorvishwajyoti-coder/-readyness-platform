@@ -1,6 +1,12 @@
+import {
+  getDefaultFallbackContent,
+  ANALYSIS_SCHEMA
+} from './dataModel.js'
+
 // Skill keywords database organized by category
+// Category names must match dataModel ANALYSIS_SCHEMA extractedSkills keys
 const SKILL_KEYWORDS = {
-  'Core CS': {
+  'Core_CS': {
     keywords: ['dsa', 'data structures', 'algorithms', 'oop', 'object-oriented', 'dbms', 'database management', 'os', 'operating system', 'networks', 'networking', 'tcp/ip', 'http', 'system design'],
     important: true
   },
@@ -16,7 +22,7 @@ const SKILL_KEYWORDS = {
     keywords: ['sql', 'mongodb', 'nosql', 'postgresql', 'mysql', 'redis', 'elasticsearch', 'firebase', 'cassandra'],
     important: false
   },
-  'Cloud/DevOps': {
+  'Cloud_DevOps': {
     keywords: ['aws', 'azure', 'gcp', 'docker', 'kubernetes', 'k8s', 'ci/cd', 'jenkins', 'gitlab', 'github', 'linux', 'terraform', 'devops'],
     important: false
   },
@@ -286,17 +292,51 @@ export function generateInterviewQuestions(skills, role = '') {
 
 export function generateAnalysis(jdText, company, role) {
   const skills = extractSkills(jdText)
-  const readinessScore = generateReadinessScore(jdText, company, role, skills)
+  const hasSkills = Object.keys(skills.detected).length > 0
+  
+  // Initialize extractedSkills with all 7 categories (empty arrays by default)
+  const extractedSkills = {
+    Core_CS: skills.detected['Core_CS'] || [],
+    Languages: skills.detected['Languages'] || [],
+    Web: skills.detected['Web'] || [],
+    Data: skills.detected['Data'] || [],
+    Cloud_DevOps: skills.detected['Cloud_DevOps'] || [],
+    Testing: skills.detected['Testing'] || [],
+    other: skills.detected['other'] || []
+  }
+  
+  // If no skills detected, populate "other" with default fallback skills
+  if (!hasSkills) {
+    extractedSkills.other = ['Communication', 'Problem solving', 'Basic coding', 'Projects']
+  }
+  
+  // Calculate base score (readinessScore renamed to baseScore)
+  const baseScore = generateReadinessScore(jdText, company, role, skills)
+  
+  // If no skills detected, use default fallback content
+  if (!hasSkills) {
+    const defaultContent = getDefaultFallbackContent()
+    return {
+      extractedSkills,
+      baseScore,
+      checklist: defaultContent.checklist,
+      plan7Days: defaultContent.plan7Days,
+      questions: defaultContent.questions,
+      skillConfidenceMap: {}
+    }
+  }
+  
+  // Normal case: generate content based on detected skills
   const checklist = generateRoundChecklist(skills, role)
-  const plan = generate7DayPlan(skills, role)
+  const plan7Days = generate7DayPlan(skills, role)
   const questions = generateInterviewQuestions(skills, role)
 
   return {
-    extractedSkills: skills.detected,
-    readinessScore,
+    extractedSkills,
+    baseScore,
     checklist,
-    plan,
+    plan7Days,
     questions,
-    skillsTotalCategories: skills.totalCategories
+    skillConfidenceMap: {}
   }
 }
